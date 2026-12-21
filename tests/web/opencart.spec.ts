@@ -73,7 +73,7 @@ test('Customer can log in with valid credentials @master @sanity @regression @we
 
   console.log('Valid customer login completed successfully.');
 });
-
+// new modifications done by BayyaReddy on 21/12/2026
 test('Invalid customer login is rejected @master @sanity @regression @web', async ({
   homePage,
   loginPage,
