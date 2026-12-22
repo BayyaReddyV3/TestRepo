@@ -60,59 +60,55 @@ jobs:
       - name: ⚙️ Create .env File
         run: Copy-Item .env.example .env
 
-      - name: 🧪 Start local FakeStore API
+      - name: 🧪 Run Playwright Tests
         run: |
           $stdoutLog = Join-Path $env:RUNNER_TEMP 'fakestore-mock.stdout.log'
           $stderrLog = Join-Path $env:RUNNER_TEMP 'fakestore-mock.stderr.log'
-          $pidFile = Join-Path $env:RUNNER_TEMP 'fakestore-mock.pid'
           $server = Start-Process -FilePath node `
             -ArgumentList 'tests/support/fakestore-mock-server.mjs' `
             -PassThru -WindowStyle Hidden `
             -RedirectStandardOutput $stdoutLog `
             -RedirectStandardError $stderrLog
-          Set-Content -Path $pidFile -Value $server.Id
+          $testExitCode = 1
 
-          $ready = $false
-          for ($attempt = 0; $attempt -lt 20; $attempt++) {
-            try {
-              $health = Invoke-RestMethod -Uri 'http://127.0.0.1:3000/health' -TimeoutSec 2
-              if ($health.status -eq 'ok') {
-                $ready = $true
-                break
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 20; $attempt++) {
+              try {
+                $health = Invoke-RestMethod -Uri 'http://127.0.0.1:3000/health' -TimeoutSec 2
+                if ($health.status -eq 'ok') {
+                  $ready = $true
+                  break
+                }
+              } catch {
+                Start-Sleep -Seconds 1
               }
-            } catch {
-              Start-Sleep -Seconds 1
+            }
+
+            if (-not $ready) {
+              if (Test-Path $stdoutLog) { Get-Content $stdoutLog }
+              if (Test-Path $stderrLog) { Get-Content $stderrLog }
+              throw 'The local FakeStore mock API did not become ready.'
+            }
+
+            $suite = "${{ github.event.inputs.test_suite || 'test:api' }}"
+            $browser = "${{ github.event.inputs.browser || 'chromium' }}"
+            $mode = "${{ github.event.inputs.mode || 'headless' }}"
+            $tag = $suite -replace 'test:', ''
+            $browserFlag = "--project=$browser"
+            $modeFlag = if ($mode -eq 'headed') { '--headed' } else { '' }
+            npx playwright test --grep "@$tag" $browserFlag $modeFlag --output=test-results
+            $testExitCode = $LASTEXITCODE
+          } finally {
+            if ($server -and -not $server.HasExited) {
+              Stop-Process -Id $server.Id
             }
           }
 
-          if (-not $ready) {
-            if (Test-Path $stderrLog) { Get-Content $stderrLog }
-            throw 'The local FakeStore mock API did not become ready.'
-          }
-
-      - name: 🧪 Run Playwright Tests
-        run: |
-          $suite = "${{ github.event.inputs.test_suite || 'test:api' }}"
-          $browser = "${{ github.event.inputs.browser || 'chromium' }}"
-          $mode = "${{ github.event.inputs.mode || 'headless' }}"
-          $tag = $suite -replace 'test:', ''
-          $browserFlag = "--project=$browser"
-          $modeFlag = if ($mode -eq 'headed') { '--headed' } else { '' }
-          npx playwright test --grep "@$tag" $browserFlag $modeFlag --output=test-results
+          if ($testExitCode -ne 0) { exit $testExitCode }
         env:
           CI: "1"
           API_BASE_URL: http://127.0.0.1:3000
-
-      - name: 🧹 Stop local FakeStore API
-        if: always()
-        run: |
-          $pidFile = Join-Path $env:RUNNER_TEMP 'fakestore-mock.pid'
-          if (Test-Path $pidFile) {
-            $serverPid = Get-Content $pidFile
-            if ($serverPid -match '^\d+$') {
-              Stop-Process -Id ([int]$serverPid) -ErrorAction SilentlyContinue
-            }
-          }
 
       - name: 📊 Upload Playwright HTML Report
         if: always()
