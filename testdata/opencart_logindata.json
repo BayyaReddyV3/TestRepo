@@ -7,7 +7,7 @@
   },
   {
     "testName": "Invalid login",
-    "email": "abcxyz@xyz.com",
+    "email": "no-such-user@example.invalid",
     "password": "abcxyx",
     "expected": "failure"
   },
@@ -19,7 +19,7 @@
   },
   {
     "testName": "Invalid login",
-    "email": "abcxyz@xyz.com",
+    "email": "no-such-user@example.invalid",
     "password": " ",
     "expected": "failure"
   },

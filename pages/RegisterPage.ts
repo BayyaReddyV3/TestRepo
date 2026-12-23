@@ -12,7 +12,7 @@ export class RegisterPage {
   private readonly page: Page;
 
   // Locators
-  private readonly heading: Locator;
+  private readonly registrationHeading: Locator;
   private readonly firstNameInput: Locator;
   private readonly lastNameInput: Locator;
   private readonly emailInput: Locator;
@@ -28,7 +28,10 @@ export class RegisterPage {
     this.page = page;
 
     // Initialize locators with CSS selectors
-    this.heading = page.locator('#content h1');
+    this.registrationHeading = page.getByRole('heading', {
+      name: 'Register Account',
+      exact: true,
+    });
     this.firstNameInput = page.locator('#input-firstname');
     this.lastNameInput = page.locator('#input-lastname');
     this.emailInput = page.locator('#input-email');
@@ -39,7 +42,10 @@ export class RegisterPage {
     this.submitButton = page.locator(
       '#content form button[type="submit"], #content form input[type="submit"]',
     );
-    this.successHeading = page.locator('#content h1');
+    this.successHeading = page.getByRole('heading', {
+      name: 'Your Account Has Been Created!',
+      exact: true,
+    });
     this.continueButton = page.locator('#content a.btn-primary');
   }
 
@@ -48,7 +54,7 @@ export class RegisterPage {
    * @returns True when Register Account is visible.
    */
   async isRegistrationPageVisible(): Promise<boolean> {
-    return this.heading.filter({ hasText: 'Register Account' }).isVisible();
+    return this.registrationHeading.isVisible();
   }
 
   /**
@@ -64,6 +70,7 @@ export class RegisterPage {
     await this.confirmPasswordInput.fill(details.password);
     await this.privacyPolicyCheckbox.check();
     await this.submitButton.click();
+    await this.successHeading.waitFor({ state: 'visible' });
   }
 
   /**
@@ -71,7 +78,7 @@ export class RegisterPage {
    * @returns True when the success heading is visible.
    */
   async isRegistrationSuccessVisible(): Promise<boolean> {
-    return this.successHeading.filter({ hasText: 'Your Account Has Been Created!' }).isVisible();
+    return this.successHeading.isVisible();
   }
 
   /**

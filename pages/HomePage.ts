@@ -46,6 +46,11 @@ export class HomePage {
   async clickRegister(): Promise<RegisterPage> {
     await this.openMyAccountMenu();
     await this.registerLink.click();
+    await this.page.waitForURL((url) => url.searchParams.get('route') === 'account/register');
+    await this.page.getByRole('heading', {
+      name: 'Register Account',
+      exact: true,
+    }).waitFor({ state: 'visible' });
     return new RegisterPage(this.page);
   }
 
@@ -56,6 +61,9 @@ export class HomePage {
   async clickLogin(): Promise<LoginPage> {
     await this.openMyAccountMenu();
     await this.loginLink.click();
+    await this.page.waitForURL((url) => url.searchParams.get('route') === 'account/login');
+    await this.page.locator('#input-email').waitFor({ state: 'visible' });
+    await this.page.locator('#input-password').waitFor({ state: 'visible' });
     return new LoginPage(this.page);
   }
 
@@ -77,6 +85,11 @@ export class HomePage {
   async searchForProduct(productName: string): Promise<ProductPage> {
     await this.searchInput.fill(productName);
     await this.searchButton.click();
+    await this.page.waitForURL((url) => url.searchParams.get('route') === 'product/search');
+    await this.page.getByRole('heading', {
+      name: `Search - ${productName}`,
+      exact: true,
+    }).waitFor({ state: 'visible' });
     return new ProductPage(this.page);
   }
 
@@ -86,6 +99,10 @@ export class HomePage {
    */
   async openShoppingCart(): Promise<CartPage> {
     await this.shoppingCartLink.click();
+    await this.page.waitForURL((url) => url.searchParams.get('route') === 'checkout/cart');
+    await this.page.getByRole('heading', {
+      name: /Shopping Cart/,
+    }).waitFor({ state: 'visible' });
     return new CartPage(this.page);
   }
 

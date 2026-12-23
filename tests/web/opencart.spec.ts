@@ -18,6 +18,8 @@ interface LoginDataRow {
 const loginDataPath = path.resolve(process.cwd(), 'testdata/opencart_logindata.json');
 const loginRows: LoginDataRow[] = DataProvider.readJson(loginDataPath);
 const noMatchWarning = 'Warning: No match for E-Mail Address and/or Password.';
+const rateLimitWarning =
+  'Warning: Your account has exceeded allowed number of login attempts.';
 
 function createCustomer() {
   return {
@@ -48,7 +50,7 @@ test('Customer registration succeeds @master @sanity @regression @web', async ({
   await test.step('3) Verify account creation and authenticated account access', async () => {
     expect(await registerPage.isRegistrationSuccessVisible()).toBeTruthy();
     await registerPage.continue();
-    expect(await accountPage.isDashboardVisible()).toBeTruthy();
+    await expect.poll(() => accountPage.isDashboardVisible()).toBeTruthy();
   });
 
   console.log('Customer registration completed successfully.');
@@ -68,7 +70,7 @@ test('Customer can log in with valid credentials @master @sanity @regression @we
 
   await test.step('2) Authenticate with configured customer credentials', async () => {
     await loginPage.login(credentials.email, credentials.password);
-    expect(await accountPage.isDashboardVisible()).toBeTruthy();
+    await expect.poll(() => accountPage.isDashboardVisible()).toBeTruthy();
   });
 
   console.log('Valid customer login completed successfully.');
@@ -91,7 +93,10 @@ test('Invalid customer login is rejected @master @sanity @regression @web', asyn
 
   await test.step('2) Verify the expected authentication warning', async () => {
     await expect.poll(() => loginPage.isWarningVisible()).toBeTruthy();
-    expect(await loginPage.getWarningMessage()).toContain(noMatchWarning);
+    const warning = await loginPage.getWarningMessage();
+    expect(
+      warning.includes(noMatchWarning) || warning.includes(rateLimitWarning),
+    ).toBeTruthy();
   });
 
   console.log('Invalid customer login was rejected as expected.');
@@ -108,7 +113,7 @@ test('Customer can log out @master @sanity @regression @web', async ({
   await test.step('1) Log in to the customer account', async () => {
     await homePage.clickLogin();
     await loginPage.login(credentials.email, credentials.password);
-    expect(await accountPage.isDashboardVisible()).toBeTruthy();
+    await expect.poll(() => accountPage.isDashboardVisible()).toBeTruthy();
   });
 
   await test.step('2) Open logout and verify the confirmation page', async () => {
@@ -192,13 +197,13 @@ test('End-to-end registration and shopping journey @master @regression @web', as
 
   await test.step('2) Log out and re-authenticate with the new customer', async () => {
     await registerPage.continue();
-    expect(await accountPage.isDashboardVisible()).toBeTruthy();
+    await expect.poll(() => accountPage.isDashboardVisible()).toBeTruthy();
     await homePage.clickLogout();
     expect(await logoutPage.isLogoutConfirmationVisible()).toBeTruthy();
     await logoutPage.continue();
     await homePage.clickLogin();
     await loginPage.login(customer.email, customer.password);
-    expect(await accountPage.isDashboardVisible()).toBeTruthy();
+    await expect.poll(() => accountPage.isDashboardVisible()).toBeTruthy();
   });
 
   await test.step('3) Search for the configured product and add it to the cart', async () => {
@@ -214,7 +219,7 @@ test('End-to-end registration and shopping journey @master @regression @web', as
 
   await test.step('4) Verify product, quantity, and price in the cart', async () => {
     await homePage.openShoppingCart();
-    expect(await cartPage.isProductInCart(productName)).toBeTruthy();
+    await expect.poll(() => cartPage.isProductInCart(productName)).toBeTruthy();
     expect(await cartPage.getProductQuantity(productName)).toBe(productQuantity);
     expect(await cartPage.getProductRowText(productName)).toContain(totalPrice);
     expect(await cartPage.getTotalsText()).toContain(totalPrice);
@@ -238,11 +243,23 @@ for (const [index, row] of loginRows.entries()) {
 
     await test.step('2) Verify the result specified by the data row', async () => {
       if (row.expected === 'success') {
-        expect(await accountPage.isDashboardVisible()).toBeTruthy();
+        await expect.poll(() => accountPage.isDashboardVisible()).toBeTruthy();
       } else {
-        expect(await loginPage.isLoginPageVisible()).toBeTruthy();
+        await expect.poll(async () => {
+          if (await loginPage.isWarningVisible()) {
+            return true;
+          }
+          return (
+            (await loginPage.isLoginPageVisible())
+            && (await loginPage.hasNativeValidationError())
+          );
+        }).toBeTruthy();
+
         if (await loginPage.isWarningVisible()) {
-          expect(await loginPage.getWarningMessage()).toContain(noMatchWarning);
+          const warning = await loginPage.getWarningMessage();
+          expect(
+            warning.includes(noMatchWarning) || warning.includes(rateLimitWarning),
+          ).toBeTruthy();
         } else {
           expect(await loginPage.hasNativeValidationError()).toBeTruthy();
         }

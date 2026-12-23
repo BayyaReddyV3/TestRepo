@@ -4,7 +4,6 @@ export class ProductPage {
   private readonly page: Page;
 
   // Locators
-  private readonly heading: Locator;
   private readonly quantityInput: Locator;
   private readonly addToCartButton: Locator;
   private readonly successMessage: Locator;
@@ -13,14 +12,13 @@ export class ProductPage {
     this.page = page;
 
     // Initialize locators with CSS selectors
-    this.heading = page.locator('#content h1');
     this.quantityInput = page.locator('#input-quantity');
     this.addToCartButton = page.locator('#button-cart');
     this.successMessage = page.locator('.alert-success');
   }
 
   private productLink(productName: string): Locator {
-    return this.page.getByRole('link', { name: productName, exact: true });
+    return this.page.getByRole('link', { name: productName, exact: true }).last();
   }
 
   /**
@@ -38,6 +36,12 @@ export class ProductPage {
    */
   async openProduct(productName: string): Promise<void> {
     await this.productLink(productName).click();
+    await this.page.waitForURL((url) => url.searchParams.get('route') === 'product/product');
+    await this.page.getByRole('heading', {
+      name: productName,
+      exact: true,
+    }).waitFor({ state: 'visible' });
+    await this.quantityInput.waitFor({ state: 'visible' });
   }
 
   /**
@@ -46,7 +50,15 @@ export class ProductPage {
    * @returns True when the matching heading is visible.
    */
   async isProductDetailsVisible(productName: string): Promise<boolean> {
-    return this.heading.filter({ hasText: productName }).isVisible();
+    const productHeading = this.page.getByRole('heading', {
+      name: productName,
+      exact: true,
+    });
+    const [headingVisible, quantityVisible] = await Promise.all([
+      productHeading.isVisible(),
+      this.quantityInput.isVisible(),
+    ]);
+    return headingVisible && quantityVisible;
   }
 
   /**

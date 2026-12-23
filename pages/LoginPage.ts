@@ -4,7 +4,6 @@ export class LoginPage {
   private readonly page: Page;
 
   // Locators
-  private readonly heading: Locator;
   private readonly emailInput: Locator;
   private readonly passwordInput: Locator;
   private readonly submitButton: Locator;
@@ -14,13 +13,12 @@ export class LoginPage {
     this.page = page;
 
     // Initialize locators with CSS selectors
-    this.heading = page.locator('#content h1');
     this.emailInput = page.locator('#input-email');
     this.passwordInput = page.locator('#input-password');
     this.submitButton = page.locator(
       '#content form button[type="submit"], #content form input[type="submit"]',
     );
-    this.warning = page.locator('#content .alert-danger');
+    this.warning = page.locator('.alert-danger');
   }
 
   /**
@@ -39,7 +37,11 @@ export class LoginPage {
    * @returns True when the Account Login heading is visible.
    */
   async isLoginPageVisible(): Promise<boolean> {
-    return this.heading.filter({ hasText: 'Account Login' }).isVisible();
+    const [emailVisible, passwordVisible] = await Promise.all([
+      this.emailInput.isVisible(),
+      this.passwordInput.isVisible(),
+    ]);
+    return emailVisible && passwordVisible;
   }
 
   /**
